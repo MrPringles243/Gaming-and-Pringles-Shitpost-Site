@@ -39,6 +39,26 @@ body::before {
     }
 }
 
+.discord-banner {
+    background-color: #5865f2;
+    color: #ffffff;
+    font-family: "Comic Sans MS", "Comic Relief", sans-serif;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 12px 20px;
+}
+
+.discord-banner a {
+    color: #ffffff;
+    text-decoration: underline;
+    text-transform: none;
+    margin-left: 6px;
+}
+
+.discord-banner a:hover {
+    color: #ffe066;
+}
+
 header {
     background-color: rgba(38, 54, 83, 0.78);
     padding: 50px;
