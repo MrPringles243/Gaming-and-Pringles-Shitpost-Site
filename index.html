@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8">
 <!-- Title is what shows up in the fucking tab like on top ig okay | -->
 <!-- okay comment its not like godot you cant just write a fucking hashtag and it makes a comment -->
     <title>fucking gaming and fucking shitpost pringles</title>
@@ -14,6 +15,7 @@
 
     <div id="kathy-effects" aria-hidden="true"></div>
     <div id="kathy-videos"></div>
+    <div id="kathy-unlock-toasts" class="kathy-unlock-toasts" aria-live="polite"></div>
 
     <div class="discord-banner">
         kathy wants YOU to join gaming and pringles!!! be kathy, and take a bathy!!
@@ -23,6 +25,7 @@
     <header>
         <h1>Hello! Kathyfreakyweir is NEAR YOU! And she wants to give YOU a gumjob!</h1>
         <p>Find a freaky Kathy near you!</p>
+        <a class="heist-link" href="https://cyberman33.github.io/Dollar-General-Heist-2d-web/" target="_blank" rel="noopener noreferrer">The Dollar General Heist the Game is out NOW!! Kathy FINGERS you to PLAY!!! NOW!!!</a>
     </header>
 
     <main>
@@ -37,7 +40,28 @@
             <img src="weir kathy bald.png" alt="Kathy" class="kathy-counter-icon" />
             <span id="kathy-count">0</span>
         </div>
+
+        <p class="kathy-next-unlock" id="kathy-next-unlock"></p>
+
+        <!-- one tile per kathy file. locked tiles show how many clicks unlock them, clicking an unlocked one shows it -->
+        <details class="kathy-collection" id="kathy-collection">
+            <summary>
+                kathy collection
+                <span class="kathy-collection-count" id="kathy-collection-count">0 / 0</span>
+            </summary>
+            <div class="kathy-grid" id="kathy-grid"></div>
+            <button id="kathy-reset" class="kathy-reset" type="button">reset my click count</button>
+        </details>
     </main>
+
+    <div id="kathy-insta-popup" class="kathy-insta-popup" hidden>
+        <button id="kathy-insta-close" class="kathy-insta-close" type="button" aria-label="Close popup">×</button>
+        <img id="kathy-insta-img" class="kathy-insta-img" src="weir kathy bald.png" alt="kathyfreakyweir" draggable="false" />
+        <div id="kathy-insta-link-box" class="kathy-insta-link-box">
+            <p>kathyfreakyweir is on install on your device now!!</p>
+            <a href="https://www.instagram.com/fujitivekathycore0424?evlk=MXFwdXBwMHk5MGQzZg==" target="_blank" rel="noopener noreferrer">@fujitivekathycore0424</a>
+        </div>
+    </div>
 
     <script src="script.js"></script>
 </body>
