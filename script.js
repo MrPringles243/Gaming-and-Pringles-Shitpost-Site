@@ -803,263 +803,13 @@ function runQuakeEffect(effectsLayer, src) {
     });
 }
 
-// Effects that make their own sound with the synth instead of playing maltigi.mp3
-const kathyOwnSoundEffects = new Set(["flail", "stare", "dying", "explode", "teleport", "whirlpool"]);
-
-// --- sounds the browser makes up on the spot (no sound files needed) ---
-
-let kathySynth = null;
-
-// Browsers only let sound start after a click or a key press, so call this from inside one
-function getKathySynth() {
-    if (!kathySynth) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        kathySynth = new AudioCtx();
-    }
-    if (kathySynth.state === "suspended") {
-        kathySynth.resume().catch(() => {
-            // Ignore the browser refusing to start sound
-        });
-    }
-    return kathySynth;
-}
-
-function kathySynthWorks() {
-    try {
-        return getKathySynth() !== null;
-    } catch (_) {
-        return false;
-    }
-}
-
-// Sound is only a bonus, so if it fails the kathy still shows up like normal
-function withKathySynth(makeSound) {
-    try {
-        const ctx = getKathySynth();
-        if (ctx) makeSound(ctx, ctx.currentTime);
-    } catch (_) {
-        // Ignore sound errors
-    }
-}
-
-function kathyStatic(ctx, seconds) {
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) {
-        samples[i] = Math.random() * 2 - 1;
-    }
-    return buffer;
-}
-
-// the crunch that makes the scream sound rough instead of clean
-function kathyGritCurve(amount) {
-    const samples = 256;
-    const curve = new Float32Array(samples);
-    for (let i = 0; i < samples; i++) {
-        const x = (i * 2) / samples - 1;
-        curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
-    }
-    return curve;
-}
-
-function playKathyScream() {
-    withKathySynth((ctx, t) => {
-        const voice = ctx.createOscillator();
-        voice.type = "sawtooth";
-        voice.frequency.setValueAtTime(480, t);
-        voice.frequency.linearRampToValueAtTime(920, t + 0.15);
-        voice.frequency.setValueAtTime(920, t + 1.1);
-        voice.frequency.linearRampToValueAtTime(380, t + 1.7);
-
-        // a fast wobble makes it a yell instead of a steady beep
-        const wobble = ctx.createOscillator();
-        wobble.frequency.setValueAtTime(13, t);
-        wobble.frequency.linearRampToValueAtTime(9, t + 1.7);
-        const wobbleAmount = ctx.createGain();
-        wobbleAmount.gain.value = 45;
-        wobble.connect(wobbleAmount);
-        wobbleAmount.connect(voice.frequency);
-
-        const grit = ctx.createWaveShaper();
-        grit.curve = kathyGritCurve(30);
-        const throat = ctx.createBiquadFilter();
-        throat.type = "bandpass";
-        throat.frequency.value = 1500;
-        throat.Q.value = 0.6;
-        const volume = ctx.createGain();
-        volume.gain.setValueAtTime(0, t);
-        volume.gain.linearRampToValueAtTime(1.1, t + 0.05);
-        volume.gain.setValueAtTime(1.1, t + 1.25);
-        volume.gain.linearRampToValueAtTime(0, t + 1.7);
-
-        voice.connect(grit);
-        grit.connect(throat);
-        throat.connect(volume);
-        volume.connect(ctx.destination);
-        voice.start(t);
-        voice.stop(t + 1.7);
-        wobble.start(t);
-        wobble.stop(t + 1.7);
-    });
-}
-
-function playKathyDrone(durationSec) {
-    withKathySynth((ctx, t) => {
-        const volume = ctx.createGain();
-        volume.gain.setValueAtTime(0, t);
-        volume.gain.linearRampToValueAtTime(0.26, t + 1.3);
-        volume.gain.setValueAtTime(0.26, t + durationSec - 0.6);
-        volume.gain.linearRampToValueAtTime(0, t + durationSec);
-        volume.connect(ctx.destination);
-
-        // two low notes a hair apart so they throb against each other, plus a quieter
-        // octave up so you can still hear it on small speakers
-        [46, 46.7, 92, 93.4].forEach((hz, i) => {
-            const hum = ctx.createOscillator();
-            hum.type = "sine";
-            hum.frequency.value = hz;
-            const humVolume = ctx.createGain();
-            humVolume.gain.value = i < 2 ? 1 : 0.35;
-            hum.connect(humVolume);
-            humVolume.connect(volume);
-            hum.start(t);
-            hum.stop(t + durationSec);
-        });
-
-        // a faint high ring that gets louder the closer she gets
-        const ring = ctx.createOscillator();
-        ring.type = "sine";
-        ring.frequency.value = 2600;
-        const ringVolume = ctx.createGain();
-        ringVolume.gain.setValueAtTime(0, t);
-        ringVolume.gain.linearRampToValueAtTime(0.03, t + durationSec * 0.78);
-        ringVolume.gain.linearRampToValueAtTime(0, t + durationSec);
-        ring.connect(ringVolume);
-        ringVolume.connect(ctx.destination);
-        ring.start(t);
-        ring.stop(t + durationSec);
-    });
-}
-
-function playKathySadTrombone() {
-    withKathySynth((ctx, t) => {
-        const horn = ctx.createBiquadFilter();
-        horn.type = "lowpass";
-        horn.frequency.value = 1100;
-        const volume = ctx.createGain();
-        volume.gain.value = 0.5;
-        horn.connect(volume);
-        volume.connect(ctx.destination);
-
-        // wah wah wah waaah: each note droops below where it started, the last one hangs on
-        const notes = [
-            [0, 0.45, 233, 214],
-            [0.55, 0.45, 208, 191],
-            [1.1, 1.5, 185, 158]
-        ];
-        notes.forEach(([startSec, lengthSec, fromHz, toHz]) => {
-            const start = t + startSec;
-            const end = start + lengthSec;
-            const note = ctx.createOscillator();
-            note.type = "sawtooth";
-            note.frequency.setValueAtTime(fromHz, start);
-            note.frequency.setValueAtTime(fromHz, start + lengthSec * 0.3);
-            note.frequency.linearRampToValueAtTime(toHz, end);
-            const fade = ctx.createGain();
-            fade.gain.setValueAtTime(0, start);
-            fade.gain.linearRampToValueAtTime(0.8, start + 0.05);
-            fade.gain.setValueAtTime(0.8, end - 0.12);
-            fade.gain.linearRampToValueAtTime(0, end);
-            note.connect(fade);
-            fade.connect(horn);
-            note.start(start);
-            note.stop(end);
-        });
-    });
-}
-
-function playKathyBoom(delaySec) {
-    withKathySynth((ctx, t) => {
-        const at = t + delaySec;
-
-        const rumble = ctx.createBufferSource();
-        rumble.buffer = kathyStatic(ctx, 1.2);
-        const rumbleFilter = ctx.createBiquadFilter();
-        rumbleFilter.type = "lowpass";
-        rumbleFilter.frequency.setValueAtTime(1200, at);
-        rumbleFilter.frequency.exponentialRampToValueAtTime(150, at + 1);
-        const rumbleVolume = ctx.createGain();
-        rumbleVolume.gain.setValueAtTime(0.6, at);
-        rumbleVolume.gain.exponentialRampToValueAtTime(0.03, at + 1.1);
-        rumbleVolume.gain.linearRampToValueAtTime(0, at + 1.2);
-        rumble.connect(rumbleFilter);
-        rumbleFilter.connect(rumbleVolume);
-        rumbleVolume.connect(ctx.destination);
-
-        const thump = ctx.createOscillator();
-        thump.frequency.setValueAtTime(110, at);
-        thump.frequency.exponentialRampToValueAtTime(32, at + 0.45);
-        const thumpVolume = ctx.createGain();
-        thumpVolume.gain.setValueAtTime(0.55, at);
-        thumpVolume.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
-        thump.connect(thumpVolume);
-        thumpVolume.connect(ctx.destination);
-
-        rumble.start(at);
-        thump.start(at);
-        thump.stop(at + 0.5);
-    });
-}
-
-function playKathyZap(delaySec = 0) {
-    withKathySynth((ctx, t) => {
-        const at = t + delaySec;
-        const zap = ctx.createOscillator();
-        zap.type = "square";
-        zap.frequency.setValueAtTime(400 + Math.random() * 500, at);
-        zap.frequency.exponentialRampToValueAtTime(1800 + Math.random() * 1200, at + 0.06);
-        zap.frequency.exponentialRampToValueAtTime(300, at + 0.12);
-        const volume = ctx.createGain();
-        volume.gain.setValueAtTime(0.25, at);
-        volume.gain.exponentialRampToValueAtTime(0.001, at + 0.14);
-        zap.connect(volume);
-        volume.connect(ctx.destination);
-        zap.start(at);
-        zap.stop(at + 0.14);
-    });
-}
-
-function playKathyWhoosh(durationSec) {
-    withKathySynth((ctx, t) => {
-        const wind = ctx.createBufferSource();
-        wind.buffer = kathyStatic(ctx, durationSec);
-        const windFilter = ctx.createBiquadFilter();
-        windFilter.type = "bandpass";
-        windFilter.Q.value = 1.2;
-        windFilter.frequency.setValueAtTime(160, t);
-        windFilter.frequency.exponentialRampToValueAtTime(900, t + durationSec * 0.5);
-        windFilter.frequency.exponentialRampToValueAtTime(3200, t + durationSec * 0.9);
-        const volume = ctx.createGain();
-        volume.gain.setValueAtTime(0.06, t);
-        volume.gain.exponentialRampToValueAtTime(0.6, t + durationSec * 0.7);
-        volume.gain.linearRampToValueAtTime(0, t + durationSec);
-        wind.connect(windFilter);
-        windFilter.connect(volume);
-        volume.connect(ctx.destination);
-        wind.start(t);
-    });
-}
-
 // --- the effects themselves ---
 
 function runFlailEffect(effectsLayer, src) {
-    playKathyScream();
     runCssEffect(effectsLayer, src, "flail");
 }
 
 function runStareEffect(effectsLayer, src) {
-    playKathyDrone(4.6);
     document.body.classList.add("kathy-stare");
 
     const img = createKathySprite(effectsLayer, src, "stare");
@@ -1085,7 +835,6 @@ function runStareEffect(effectsLayer, src) {
 }
 
 function runDyingEffect(effectsLayer, src) {
-    playKathySadTrombone();
     const body = runCssEffect(effectsLayer, src, "dying");
     // her ghost floats up out of the body right after it hits the floor
     runCssEffect(effectsLayer, src, "dying-ghost");
@@ -1099,7 +848,6 @@ function runDyingEffect(effectsLayer, src) {
 }
 
 function runExplodeEffect(effectsLayer, src) {
-    playKathyBoom(1.25);
     const img = createKathySprite(effectsLayer, src, "inflate");
 
     // blows up the instant she is done puffing up
@@ -1185,7 +933,6 @@ function runTeleportEffect(effectsLayer, src) {
         img.style.setProperty("--tilt", `${((Math.random() - 0.5) * 60).toFixed(0)}deg`);
         img.style.left = `${(Math.random() * Math.max(0, window.innerWidth - img.offsetWidth)).toFixed(0)}px`;
         img.style.top = `${(Math.random() * Math.max(0, window.innerHeight - img.offsetHeight)).toFixed(0)}px`;
-        playKathyZap();
 
         // take the animation off and back on so it starts over in the new spot
         img.classList.remove("hopping");
@@ -1203,7 +950,6 @@ function runTeleportEffect(effectsLayer, src) {
 }
 
 function runWhirlpoolEffect(effectsLayer, src) {
-    playKathyWhoosh(3);
     const group = document.createElement("div");
     effectsLayer.appendChild(group);
 
@@ -1254,14 +1000,11 @@ function releaseKathy(media) {
 
     const effect = pickRandomKathyEffect();
 
-    // some effects make their own sound, the rest get maltigi.mp3
-    const ownSound = kathyOwnSoundEffects.has(effect) && kathySynthWorks();
-    if (!ownSound) {
-        kathyAudio.currentTime = 0;
-        kathyAudio.play().catch((err) => {
-            console.warn("Could not play maltigi.mp3:", err);
-        });
-    }
+    // every picture plays maltigi.mp3, no matter which effect it gets
+    kathyAudio.currentTime = 0;
+    kathyAudio.play().catch((err) => {
+        console.warn("Could not play maltigi.mp3:", err);
+    });
 
     const randomLeft = `${(18 + Math.random() * 64).toFixed(1)}vw`;
 
